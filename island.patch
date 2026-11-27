@@ -1,0 +1,238 @@
+diff --git a/app/src/main/java/com/droidbubble/app/data/SettingsRepository.kt b/app/src/main/java/com/droidbubble/app/data/SettingsRepository.kt
+index 1fb887c..ff5f558 100644
+--- a/app/src/main/java/com/droidbubble/app/data/SettingsRepository.kt
++++ b/app/src/main/java/com/droidbubble/app/data/SettingsRepository.kt
+@@ -22,6 +22,7 @@ class SettingsRepository(private val context: Context) {
+     private object PreferencesKeys {
+         val IS_ENABLED = booleanPreferencesKey("is_enabled")
+         val WIDTH_DP = intPreferencesKey("width_dp")
++        val ACTIVE_WIDTH_DP = intPreferencesKey("active_width_dp")
+         val HEIGHT_DP = intPreferencesKey("height_dp")
+         val CORNER_RADIUS_DP = intPreferencesKey("corner_radius_dp")
+         val TOP_OFFSET_DP = intPreferencesKey("top_offset_dp")
+@@ -114,6 +115,7 @@ class SettingsRepository(private val context: Context) {
+         IslandSettings(
+             isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
+             widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
++            activeWidthDp = preferences[PreferencesKeys.ACTIVE_WIDTH_DP] ?: (preferences[PreferencesKeys.WIDTH_DP] ?: 180).coerceAtLeast(80),
+             heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
+             cornerRadiusDp = preferences[PreferencesKeys.CORNER_RADIUS_DP] ?: 22,
+             topOffsetDp = preferences[PreferencesKeys.TOP_OFFSET_DP] ?: 12,
+@@ -229,6 +231,7 @@ class SettingsRepository(private val context: Context) {
+             val current = IslandSettings(
+                 isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
+                 widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
++                activeWidthDp = preferences[PreferencesKeys.ACTIVE_WIDTH_DP] ?: (preferences[PreferencesKeys.WIDTH_DP] ?: 180).coerceAtLeast(80),
+                 heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
+                 cornerRadiusDp = preferences[PreferencesKeys.CORNER_RADIUS_DP] ?: 22,
+                 topOffsetDp = preferences[PreferencesKeys.TOP_OFFSET_DP] ?: 12,
+@@ -334,6 +337,7 @@ class SettingsRepository(private val context: Context) {
+ 
+             preferences[PreferencesKeys.IS_ENABLED] = newSettings.isEnabled
+             preferences[PreferencesKeys.WIDTH_DP] = newSettings.widthDp
++            preferences[PreferencesKeys.ACTIVE_WIDTH_DP] = newSettings.activeWidthDp
+             preferences[PreferencesKeys.HEIGHT_DP] = newSettings.heightDp
+             preferences[PreferencesKeys.CORNER_RADIUS_DP] = newSettings.cornerRadiusDp
+             preferences[PreferencesKeys.TOP_OFFSET_DP] = newSettings.topOffsetDp
+diff --git a/app/src/main/java/com/droidbubble/app/island/IslandView.kt b/app/src/main/java/com/droidbubble/app/island/IslandView.kt
+index 1c1868f..8339499 100644
+--- a/app/src/main/java/com/droidbubble/app/island/IslandView.kt
++++ b/app/src/main/java/com/droidbubble/app/island/IslandView.kt
+@@ -893,6 +893,11 @@ fun IslandOverlayRoot(
+ 
+     val isOccupied = allowInOrientation && (isCall || isRecording || isTimer || isNotification || isMedia || isProgress || isCharging || isPersistentCharging || isUnlock || isBluetooth || isFlashlight || isRingerMode || isAirplaneMode || isClipboard || isTaskConfirmation || hasPersistent)
+ 
++    // Active = something is really happening. Paused media does NOT count (it stays at the idle width).
++    val isMediaPlaying = isMedia && currentMedia?.isPlaying == true
++    val isActiveActivity = allowInOrientation && (isCall || isRecording || isTimer || isNotification || isMediaPlaying || isProgress || isCharging || isPersistentCharging || isUnlock || isBluetooth || isFlashlight || isRingerMode || isAirplaneMode || isClipboard || isTaskConfirmation || hasPersistent)
++    val effectiveWidthDp = if (isActiveActivity) settings.activeWidthDp else settings.widthDp
++
+     // Unified priority list ordered dynamically by settings.featurePriorities (with persistent views at the bottom by default):
+     val orderedActivePriorities = buildList {
+         for (featureKey in settings.featurePriorities) {
+@@ -1373,59 +1378,59 @@ fun IslandOverlayRoot(
+ 
+     val isSideCutout = settings.isLeftCutout || settings.isRightCutout
+     val callIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(104.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(104.dp, 190.dp)
+     } else {
+-        (75.dp + (settings.widthDp * 0.35f).dp).coerceIn(116.dp, 190.dp) + (teardropEarRadius * 2f)
++        (75.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(116.dp, 190.dp) + (teardropEarRadius * 2f)
+     }
+     val recordingIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(98.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(98.dp, 190.dp)
+     } else {
+-        (75.dp + (settings.widthDp * 0.35f).dp).coerceIn(116.dp, 190.dp) + (teardropEarRadius * 2f)
++        (75.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(116.dp, 190.dp) + (teardropEarRadius * 2f)
+     }
+     val chargingIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(124.dp, 215.dp)
++        effectiveWidthDp.dp.coerceIn(124.dp, 215.dp)
+     } else {
+-        (115.dp + (settings.widthDp * 0.35f).dp).coerceIn(156.dp, 215.dp) + (teardropEarRadius * 2f)
++        (115.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(156.dp, 215.dp) + (teardropEarRadius * 2f)
+     }
+     val unlockIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(94.dp, 180.dp)
++        effectiveWidthDp.dp.coerceIn(94.dp, 180.dp)
+     } else {
+-        (settings.widthDp * 0.82f).dp.coerceAtLeast(96.dp) + (teardropEarRadius * 2f)
++        (effectiveWidthDp * 0.82f).dp.coerceAtLeast(96.dp) + (teardropEarRadius * 2f)
+     }
+     val ringerIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(114.dp, 200.dp)
++        effectiveWidthDp.dp.coerceIn(114.dp, 200.dp)
+     } else {
+-        (110.dp + (settings.widthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
++        (110.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
+     }
+     val airplaneIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(98.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(98.dp, 190.dp)
+     } else {
+-        (105.dp + (settings.widthDp * 0.35f).dp).coerceIn(148.dp, 200.dp) + (teardropEarRadius * 2f)
++        (105.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(148.dp, 200.dp) + (teardropEarRadius * 2f)
+     }
+     val taskConfirmationIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(96.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(96.dp, 190.dp)
+     } else {
+-        (115.dp + (settings.widthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
++        (115.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
+     }
+     val clipboardIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(96.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(96.dp, 190.dp)
+     } else {
+-        (115.dp + (settings.widthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
++        (115.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(150.dp, 205.dp) + (teardropEarRadius * 2f)
+     }
+     val fpsIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(90.dp, 190.dp)
++        effectiveWidthDp.dp.coerceIn(90.dp, 190.dp)
+     } else {
+-        (75.dp + (settings.widthDp * 0.35f).dp).coerceIn(120.dp, 195.dp) + (teardropEarRadius * 2f)
++        (75.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(120.dp, 195.dp) + (teardropEarRadius * 2f)
+     }
+     val weatherIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(90.dp, 185.dp)
++        effectiveWidthDp.dp.coerceIn(90.dp, 185.dp)
+     } else {
+-        (70.dp + (settings.widthDp * 0.35f).dp).coerceIn(102.dp, 185.dp) + (teardropEarRadius * 2f)
++        (70.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(102.dp, 185.dp) + (teardropEarRadius * 2f)
+     }
+     val networkSpeedIslandWidth = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(116.dp, 205.dp)
++        effectiveWidthDp.dp.coerceIn(116.dp, 205.dp)
+     } else {
+-        (85.dp + (settings.widthDp * 0.35f).dp).coerceIn(132.dp, 205.dp) + (teardropEarRadius * 2f)
++        (85.dp + (effectiveWidthDp * 0.35f).dp).coerceIn(132.dp, 205.dp) + (teardropEarRadius * 2f)
+     }
+ 
+     val minDualCenter = when (compactPrimaryPriority) {
+@@ -1453,9 +1458,9 @@ fun IslandOverlayRoot(
+     // Dual activity compact main pill width: clamped at a safe squash floor individually tailored per indicator
+     // so indicators like call timer, recording timer, fps, weather, and wifi speed never get squashed.
+     val compactMainFull = if (isSideCutout) {
+-        settings.widthDp.dp.coerceIn(minDualLeft, 160.dp)
++        effectiveWidthDp.dp.coerceIn(minDualLeft, 160.dp)
+     } else {
+-        (settings.widthDp * 0.53f).dp.coerceIn(minDualCenter, 120.dp)
++        (effectiveWidthDp * 0.53f).dp.coerceIn(minDualCenter, 120.dp)
+     }
+     val compactMainHalf = compactMainFull / 2f
+ 
+@@ -1481,16 +1486,16 @@ fun IslandOverlayRoot(
+         isOccupied || hasPersistent -> {
+             if (isSideCutout) {
+                 val minWidth = if (primaryPriority == IslandPriority.MEDIA) 92.dp else settings.heightDp.dp
+-                settings.widthDp.dp.coerceAtLeast(minWidth)
++                effectiveWidthDp.dp.coerceAtLeast(minWidth)
+             } else {
+-                settings.widthDp.dp.coerceAtLeast(80.dp) + (teardropEarRadius * 2f)
++                effectiveWidthDp.dp.coerceAtLeast(if (isActiveActivity) 80.dp else 1.dp) + (teardropEarRadius * 2f)
+             }
+         }
+         else -> {
+             if (isSideCutout) {
+-                settings.widthDp.dp.coerceAtLeast(settings.heightDp.dp)
++                effectiveWidthDp.dp.coerceAtLeast(settings.heightDp.dp)
+             } else {
+-                settings.widthDp.dp.coerceAtLeast(80.dp) + (teardropEarRadius * 2f)
++                effectiveWidthDp.dp.coerceAtLeast(1.dp) + (teardropEarRadius * 2f)
+             }
+         }
+     }
+diff --git a/app/src/main/java/com/droidbubble/app/model/IslandSettings.kt b/app/src/main/java/com/droidbubble/app/model/IslandSettings.kt
+index c3654e6..16c6cd1 100644
+--- a/app/src/main/java/com/droidbubble/app/model/IslandSettings.kt
++++ b/app/src/main/java/com/droidbubble/app/model/IslandSettings.kt
+@@ -30,6 +30,7 @@ enum class DesignLanguage(val id: String, val displayName: String) {
+ data class IslandSettings(
+     val isEnabled: Boolean = true,
+     val widthDp: Int = 180,
++    val activeWidthDp: Int = 180,
+     val heightDp: Int = 36,
+     val cornerRadiusDp: Int = 22,
+     val topOffsetDp: Int = 12,
+diff --git a/app/src/main/java/com/droidbubble/app/service/IslandOverlayService.kt b/app/src/main/java/com/droidbubble/app/service/IslandOverlayService.kt
+index fb1abd6..36666aa 100644
+--- a/app/src/main/java/com/droidbubble/app/service/IslandOverlayService.kt
++++ b/app/src/main/java/com/droidbubble/app/service/IslandOverlayService.kt
+@@ -849,9 +849,9 @@ class IslandOverlayService : Service() {
+         val hasPersistentWidgets = (currentSettings.showFps || currentSettings.showWeather || currentSettings.showNetworkSpeed || (currentSettings.showAlarm && IslandStateManager.isAlarmActive) || (currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive)) && allowedInOrientation
+         val shouldShowCompact = (isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets) && allowedInOrientation
+ 
+-        val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
++        val mainHalf = (maxOf(currentSettings.widthDp, currentSettings.activeWidthDp) * 0.90f).coerceAtLeast(80f) / 2f
+         val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
+-        val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
++        val chargingEdge = ((maxOf(currentSettings.widthDp, currentSettings.activeWidthDp) + 20f).coerceAtLeast(156f) + 80f) / 2f
+         val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+ 
+         val (compactWidth, compactHeight, compactGravity) = getCompactWindowSpec(density, isLandscape, totalWidthDp)
+@@ -1152,9 +1152,9 @@ class IslandOverlayService : Service() {
+ 
+             // Use a unified compact window width across all compact states (single, dual, charging, unlock, ringer)
+             // so WindowManager never resizes params.width mid-animation, completely eliminating horizontal teleporting!
+-            val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
++            val mainHalf = (maxOf(currentSettings.widthDp, currentSettings.activeWidthDp) * 0.90f).coerceAtLeast(80f) / 2f
+             val dualRightEdge = mainHalf + 8f + currentSettings.heightDp + 44f
+-            val chargingEdge = ((currentSettings.widthDp + 20f).coerceAtLeast(156f) + 80f) / 2f
++            val chargingEdge = ((maxOf(currentSettings.widthDp, currentSettings.activeWidthDp) + 20f).coerceAtLeast(156f) + 80f) / 2f
+             val totalWidthDp = (maxOf(dualRightEdge, chargingEdge) * 2f).coerceAtLeast(215f)
+ 
+             fun applyCompactBounds() {
+diff --git a/app/src/main/java/com/droidbubble/app/ui/main/MainScreen.kt b/app/src/main/java/com/droidbubble/app/ui/main/MainScreen.kt
+index 501fc40..022ca24 100644
+--- a/app/src/main/java/com/droidbubble/app/ui/main/MainScreen.kt
++++ b/app/src/main/java/com/droidbubble/app/ui/main/MainScreen.kt
+@@ -2703,14 +2703,24 @@ fun DimensionsPage(
+                 ) {
+                     SettingsCardItem(position = GroupPosition.TOP) {
+                         SliderSettingItem(
+-                            label = "Width",
++                            label = "Idle / paused width",
+                             value = settings.widthDp.toFloat(),
+                             unit = "dp",
+-                            valueRange = 50f..260f,
++                            valueRange = 1f..260f,
+                             onValueChange = { onUpdateSettings { s -> s.copy(widthDp = it.roundToInt()) } }
+                         )
+                     }
+ 
++                    SettingsCardItem(position = GroupPosition.MIDDLE) {
++                        SliderSettingItem(
++                            label = "Active width",
++                            value = settings.activeWidthDp.toFloat(),
++                            unit = "dp",
++                            valueRange = 80f..260f,
++                            onValueChange = { onUpdateSettings { s -> s.copy(activeWidthDp = it.roundToInt()) } }
++                        )
++                    }
++
+                     SettingsCardItem(position = GroupPosition.MIDDLE) {
+                         SliderSettingItem(
+                             label = "Height",
