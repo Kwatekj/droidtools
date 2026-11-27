@@ -1,0 +1,20 @@
+name: Build APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git apply island.patch
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew assembleDebug
+      - run: gh release create island-${{ github.run_number }} app/build/outputs/apk/debug/*.apk --title "Island mod ${{ github.run_number }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
